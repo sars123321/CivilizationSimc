@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION
+Question: 熵增随科技加速的可见倒计时,能否制造真实的紧张感与抉择紧迫感?
+Date: 2026-08-02 (原型2: 熵加速曲线+墨录视觉+可读编年史; v2.2 外部测试版: 收紧胜利+科技加成+环境事件+去剧透) -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>文明模拟器 — 概念原型 2</title>
+<style>
+  :root{
+    --bg:#1b1410; --fg:#f2e8dc; --card:#241c15; --mut:#b3a294; --line:rgba(242,232,220,.14);
+    --accent:#ea580c; --accent2:#c2410c; --ok:#22c55e; --warn:#d97706; --bad:#dc2626;
+    --annot:#a78bfa; --ink:#1f1b16; --paper:#2a221a;
+  }
+  body.era-agri{
+    --bg:#0e1611; --fg:#e8f2e6; --card:#16211a; --mut:#9db0a0; --line:rgba(232,242,230,.14);
+    --accent:#22c55e; --accent2:#15803d;
+  }
+  body.corrupted{ --accent:#7c3aed; --accent2:#5b21b6; }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:'Noto Serif SC','Songti SC','SimSun',serif;
+    min-height:100vh; padding:14px 18px 40px; transition:background 1.2s, color 1.2s;
+    background-image:
+      radial-gradient(ellipse at 20% 10%, rgba(255,255,255,.025), transparent 55%),
+      radial-gradient(ellipse at 85% 90%, rgba(0,0,0,.35), transparent 60%);
+  }
+  /* 墨录:熵蚀污渍 */
+  body.corrupted::before{
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(ellipse at 82% 12%, rgba(109,40,217,.16), transparent 55%),
+      radial-gradient(ellipse at 8% 88%, rgba(109,40,217,.10), transparent 45%);
+  }
+  body.corrupted::after{
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:radial-gradient(ellipse at 60% 40%, transparent 55%, rgba(30,10,50,.22) 100%);
+  }
+  h1,h2,h3{font-family:'ZCOOL XiaoWei','KaiTi','STKaiti',serif; font-weight:400; letter-spacing:.08em;}
+  #top{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:12px; position:relative; z-index:1;}
+  #top .era{font-size:15px; letter-spacing:.3em; color:var(--accent); border:1px solid var(--line); padding:4px 12px; border-radius:4px;}
+  #top .year{font-size:22px; letter-spacing:.1em;}
+  #goalBox{display:none; font-size:13px; color:var(--annot); border:1px dashed var(--annot); padding:4px 12px; border-radius:4px;}
+  #goalBox.on{display:inline-block;}
+  /* 墨录刻度尺(熵蚀) */
+  #entropyBox{display:none; margin-left:auto; align-items:center; gap:8px;}
+  #entropyBox.on{display:flex;}
+  .et-label{font-size:13px; color:var(--annot); letter-spacing:.2em;}
+  .et-bar{width:150px; height:15px; border:1px solid var(--annot); position:relative; overflow:hidden;
+    background:repeating-linear-gradient(90deg, transparent 0 14px, rgba(167,139,250,.28) 14px 15px);}
+  .et-bar i{display:block; height:100%;
+    background:linear-gradient(90deg,#2e1065,#6b21a8); transition:width .4s;}
+  .et-bar .cut{position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(135deg, transparent 0 7px, rgba(0,0,0,.4) 7px 14px);}
+  .et-pct{font-size:15px; color:var(--annot); min-width:44px; text-align:right;}
+  .et-rate{font-size:11.5px; color:var(--mut);}
+  .ctrl button{
+    background:transparent; color:var(--fg); border:1px solid var(--line); padding:4px 10px;
+    cursor:pointer; font-family:inherit; border-radius:4px;
+  }
+  .ctrl button:hover{border-color:var(--accent); color:var(--accent);}
+  .ctrl button.act{border-color:var(--accent); color:var(--accent);}
+  .hint{color:var(--mut); font-size:12.5px; margin-bottom:12px; position:relative; z-index:1;}
+  #main{display:grid; grid-template-columns:280px 1fr 360px; gap:14px; position:relative; z-index:1;}
+  @media(max-width:1080px){#main{grid-template-columns:1fr;}}
+  /* 纸墨面板 */
+  .panel{background:var(--card); border:1px solid var(--line); border-radius:4px; padding:12px; position:relative;
+    background-image:
+      linear-gradient(160deg, rgba(255,255,255,.025), transparent 45%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,.06) 0 2px, transparent 2px 4px);}
+  .panel h3{color:var(--accent); font-size:14px; letter-spacing:.2em; margin-bottom:10px; border-bottom:1px solid var(--line); padding-bottom:6px;}
+  /* 派遣控制台 */
+  .task{background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:4px; padding:9px 11px; margin-bottom:7px; cursor:pointer; transition:border-color .15s;}
+  .task:hover{border-color:var(--mut);}
+  .task.sel{border-color:var(--accent); background:rgba(255,255,255,.05);}
+  .task .tn{font-size:14.5px; display:inline-block; min-width:52px;}
+  .task .td{font-size:11.5px; color:var(--mut); margin-top:2px; line-height:1.5;}
+  .task .capbar{height:4px; background:rgba(255,255,255,.08); border-radius:2px; margin-top:6px; overflow:hidden;}
+  .task .capbar i{display:block; height:100%; background:var(--ok); width:100%;}
+  .task .cap{font-size:10.5px; color:var(--mut); margin-top:2px;}
+  .dispbtn{
+    width:100%; padding:9px; background:var(--accent2); color:#fff; border:none; border-radius:4px;
+    cursor:pointer; font-family:inherit; font-size:14px; letter-spacing:.15em;
+  }
+  .dispbtn:hover{filter:brightness(1.2);}
+  .dispbtn:disabled{background:rgba(255,255,255,.06); color:var(--mut); cursor:not-allowed; filter:none;}
+  /* 工作中的队伍 */
+  .wrow{display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:4px; padding:7px 10px; margin-bottom:6px; font-size:12.5px;}
+  .wrow .wn{min-width:56px;}
+  .wrow .wt{color:var(--mut); flex:1;}
+  .wrow .wt b{color:var(--fg); font-weight:400;}
+  .wbtn{background:transparent; color:var(--bad); border:1px solid var(--bad); border-radius:3px; padding:2px 8px; cursor:pointer; font-family:inherit; font-size:11px;}
+  .wbtn:hover{background:rgba(220,38,38,.12);}
+  .locknote{font-size:12px; color:var(--mut); margin-top:4px;}
+  .locknote button{margin-top:6px; padding:5px 10px; background:transparent; border:1px solid var(--line); color:var(--fg); border-radius:4px; cursor:pointer; font-family:inherit;}
+  .locknote button:hover{border-color:var(--accent);}
+  .locknote button:disabled{opacity:.4; cursor:not-allowed;}
+  /* 任务卡 */
+  .task{background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:4px; padding:10px 11px; margin-bottom:9px;}
+  .task .trow{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .task .tn{font-size:15px; min-width:56px;}
+  .task .td{font-size:12px; color:var(--mut); flex:1; line-height:1.5;}
+  .task .tbtn{
+    padding:6px 10px; background:var(--accent2); color:#fff; border:none; border-radius:4px;
+    cursor:pointer; font-family:inherit; font-size:12.5px;
+  }
+  .task .tbtn:hover{filter:brightness(1.2);}
+  .task .tbtn:disabled{background:rgba(255,255,255,.06); color:var(--mut); cursor:not-allowed; filter:none;}
+  .task .tbtn.off{background:transparent; color:var(--bad); border:1px solid var(--bad); padding:2px 8px; font-size:11px;}
+  .task .workers{font-size:11px; color:var(--mut); margin-top:5px; line-height:1.9;}
+  .task .workers b{color:var(--fg); font-weight:400;}
+  .task .capbar{height:4px; background:rgba(255,255,255,.08); border-radius:2px; margin-top:6px; overflow:hidden;}
+  .task .capbar i{display:block; height:100%; background:var(--ok); width:100%;}
+  .task .cap{font-size:10.5px; color:var(--mut); margin-top:2px;}
+  .task.none{opacity:.55;}
+  /* 资源 */
+  #res{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;}
+  .res{flex:1; min-width:84px; text-align:center; padding:8px 6px; border:1px solid var(--line); border-radius:4px; background:rgba(255,255,255,.02);}
+  .res .n{font-size:20px;}
+  .res .l{font-size:11.5px; color:var(--mut); margin-top:2px;}
+  .res .sub{font-size:10.5px; color:var(--mut); margin-top:1px;}
+  .res.food .n{color:#e2b93b;} .res.mat .n{color:#d97706;} .res.kno .n{color:#7dd3fc;} .res.pop .n{color:#f472b6;}
+  /* 时代进阶 */
+  .eraadv{margin-bottom:10px; padding:10px; background:rgba(255,255,255,.03); border:1px dashed var(--accent); border-radius:4px; text-align:center;}
+  .eraadv button{
+    padding:8px 18px; background:var(--accent2); color:#fff; border:none; border-radius:4px;
+    cursor:pointer; font-family:inherit; font-size:14px; letter-spacing:.15em;
+  }
+  .eraadv button:hover{filter:brightness(1.2);}
+  .eraadv button:disabled{background:rgba(255,255,255,.06); color:var(--mut); cursor:not-allowed;}
+  .eraadv .note{font-size:11.5px; color:var(--mut); margin-top:5px;}
+  /* 科技 */
+  #tree{display:flex; flex-direction:column; gap:8px;}
+  .tech{border:1px solid var(--line); border-radius:4px; padding:8px 10px; cursor:pointer; background:rgba(255,255,255,.02); transition:border-color .2s;}
+  .tech:hover{border-color:var(--accent);}
+  .tech .tname{font-size:14px;}
+  .tech .tdesc{font-size:11.5px; color:var(--mut); margin-top:2px;}
+  .tech .tmeta{font-size:11px; color:var(--mut); margin-top:3px;}
+  .tech .tmeta.stall{color:var(--bad);}
+  .tech .bar{height:5px; background:rgba(255,255,255,.08); border-radius:3px; margin-top:7px; overflow:hidden;}
+  .tech .bar i{display:block; height:100%; background:var(--accent); width:0;}
+  .tech.done{opacity:.65;} .tech.done .tname::after{content:' ✓'; color:var(--ok);}
+  .tech.locked{opacity:.45; cursor:not-allowed;}
+  .tech.researching{border-color:var(--accent);}
+  .tech.reveal-node{border-color:rgba(167,139,250,.6);}
+  .tech .tneed{font-size:11px; color:var(--warn); margin-top:2px;}
+  .famine-banner{color:var(--bad); font-size:12.5px; margin-bottom:6px;}
+  #famineBanner{color:var(--bad); font-size:12.5px; margin-bottom:6px;}
+  #envBanner{color:var(--warn); font-size:12.5px; margin-bottom:6px;}
+  /* 编年史(档案式) */
+  #chronicle{max-height:560px; overflow-y:auto; font-size:13px; line-height:1.8;}
+  #chronicle .entry{display:flex; gap:9px; padding:4px 0; border-bottom:1px dotted rgba(255,255,255,.06); position:relative;}
+  #chronicle .entry.fresh{animation:newflash 2.2s ease-out;}
+  @keyframes newflash{0%{background:rgba(255,255,255,.14);} 100%{background:transparent;}}
+  #chronicle .y{color:var(--mut); font-size:11px; white-space:nowrap; padding-top:2px; border:1px solid rgba(255,255,255,.08); padding:0 5px; height:fit-content; letter-spacing:.05em;}
+  #chronicle .t{flex:1;}
+  #chronicle .entry.era .t{color:var(--accent); letter-spacing:.15em;}
+  #chronicle .entry.key .t{color:#fff;}
+  #chronicle .entry.annot .t{font-family:'LXGW WenKai','KaiTi',cursive; color:var(--annot); font-style:italic;}
+  #chronicle .entry.annot .y{color:var(--annot); border-color:rgba(167,139,250,.3);}
+  body.corrupted #chronicle .entry .t{text-shadow:0 0 14px rgba(139,92,246,.18);}
+  /* 模态 */
+  #modal{display:none; position:fixed; inset:0; background:rgba(8,6,10,.9); z-index:50; align-items:center; justify-content:center; padding:24px;}
+  #modal.on{display:flex;}
+  .mbox{max-width:600px; background:var(--card); border:1px solid var(--line); border-radius:6px; padding:26px 30px; max-height:90vh; overflow-y:auto; position:relative;
+    background-image:repeating-linear-gradient(0deg, rgba(0,0,0,.05) 0 2px, transparent 2px 4px);}
+  .mbox h2{font-size:21px; margin-bottom:10px; letter-spacing:.3em;}
+  .mbox p{font-size:14px; line-height:1.95; color:var(--fg); margin-bottom:8px;}
+  .mbox .sub{color:var(--mut); font-size:12.5px; margin-bottom:16px;}
+  .mbox .opts{display:flex; flex-direction:column; gap:8px; margin-top:14px;}
+  .mbox .opts button{
+    text-align:left; background:transparent; color:var(--fg); border:1px solid var(--line);
+    padding:10px 12px; border-radius:4px; cursor:pointer; font-family:inherit; font-size:13.5px; line-height:1.6;
+  }
+  .mbox .opts button:hover{border-color:var(--accent); color:var(--accent);}
+  #modal.reveal .mbox{border-color:var(--annot); animation:breath 2.5s infinite;
+    background-image:
+      radial-gradient(ellipse at 85% 10%, rgba(109,40,217,.15), transparent 55%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,.05) 0 2px, transparent 2px 4px);}
+  @keyframes breath{50%{box-shadow:0 0 46px rgba(139,92,246,.38);}}
+  #modal.reveal .mbox p{color:#e9d5ff; font-size:15px;}
+  #modal.reveal .et-wrap{margin:14px 0 4px;}
+  #modal.reveal .et-bar{width:100%; height:18px;}
+  #modal.ending .mbox{border-color:var(--accent);}
+  #modal.ending .mbox .chronicle-end{max-height:230px; overflow-y:auto; margin-top:14px; font-size:12.5px; line-height:1.8; color:var(--mut); border-top:1px solid var(--line); padding-top:10px;}
+  .btn-restart{margin-top:16px; width:100%; padding:10px; background:var(--accent2); color:#fff; border:none; border-radius:4px; cursor:pointer; font-family:inherit; font-size:14px; letter-spacing:.2em;}
+  .btn-restart:hover{filter:brightness(1.2);}
+  /* 时代翻页仪式 */
+  #eraCeremony{display:none; position:fixed; inset:0; z-index:80; align-items:center; justify-content:center;
+    background:rgba(8,6,10,.82); animation:ceremony 1.6s ease-out forwards;}
+  #eraCeremony.on{display:flex;}
+  #eraCeremony span{font-family:'ZCOOL XiaoWei','KaiTi',serif; font-size:44px; letter-spacing:.5em; color:var(--fg); text-shadow:0 0 30px var(--accent);}
+  @keyframes ceremony{0%{opacity:0;} 25%{opacity:1;} 75%{opacity:1;} 100%{opacity:0;}}
+</style>
+</head>
+<body>
+<div id="top">
+  <span class="era" id="eraLabel">原始时代</span>
+  <span class="year" id="yearLabel">纪元元年</span>
+  <span class="ctrl">
+    <button id="pauseBtn">⏸ 暂停</button>
+    <button id="spd1" class="act">1x</button>
+    <button id="spd2">2x</button>
+    <button id="spd3">3x</button>
+  </span>
+  <span id="goalBox">目标:研究「星际航行」+ 攒够材料 35(铸造消耗)+ 人口 ≥16,跑赢熵</span>
+  <span id="entropyBox">
+    <span class="et-label">熵蚀</span>
+    <span class="et-bar"><i id="etFill"></i><span class="cut" id="etCut"></span></span>
+    <span class="et-pct" id="etPct">0%</span>
+    <span class="et-rate" id="etRate"></span>
+  </span>
+</div>
+<div class="hint">指派队伍持续劳作(可多队同任务,资源会枯竭;探索持续产出知识)。研究自动推进、消耗知识。时代由你进阶。史官已就位,笔已蘸墨。</div>
+<div id="famineBanner"></div>
+<div id="envBanner"></div>
+
+<div id="main">
+  <div class="leftcol">
+    <div class="panel">
+      <h3>工作中的队伍</h3>
+      <div id="working"></div>
+      <div class="locknote" id="teamLock"></div>
+    </div>
+    <div class="panel" style="margin-top:12px;">
+      <h3>派遣控制台</h3>
+      <div id="deck"></div>
+      <div id="dispatchWrap" style="margin-top:8px;"></div>
+      <div id="idleInfo" style="font-size:11.5px; color:var(--mut); margin-top:6px;"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>文明</h3>
+    <div id="eraAdv"></div>
+    <div id="res">
+      <div class="res pop"><div class="n" id="popN">8</div><div class="l">人口</div><div class="sub" id="popSub">稳定</div></div>
+      <div class="res food"><div class="n" id="foodN">0</div><div class="l">食物</div><div class="sub">每 3 人口耗 1/年</div></div>
+      <div class="res mat"><div class="n" id="matN">0</div><div class="l">材料</div><div class="sub">组建与逃逸所需</div></div>
+      <div class="res kno"><div class="n" id="knoN">0</div><div class="l">知识</div><div class="sub">研究燃料 1/年</div></div>
+    </div>
+    <h3>科技树(自动研究,点击选择)</h3>
+    <div id="tree"></div>
+  </div>
+  <div class="panel">
+    <h3>编年史</h3>
+    <div id="chronicle"></div>
+  </div>
+</div>
+
+<div id="modal"><div class="mbox" id="mbox"></div></div>
+<div id="eraCeremony"><span id="ceremonyText">农耕时代</span></div>
+
+<script>
+/* ============ 状态 ============ */
+const TICK_MS = 900;
+const state = {
+  year:1, era:'primitive', speed:1, paused:false,
+  food:24, materials:8, knowledge:8, pop:8,
+  growTick:0, declineTick:0, exploreTick:0,
+  toolTierShown:0, houseTierShown:0,
+  foodBonus:0, matBonus:0,
+  famine:false,
+  teams:[
+    {name:'猎手队', task:null, until:0, dur:0, taskDef:null},
+    {name:'拓荒队', task:null, until:0, dur:0, taskDef:null},
+    {name:'筑造队', task:null, until:0, dur:0, taskDef:null},
+  ],
+  maxTeams:2,
+  eraReady:false, selectedTask:null,
+  /* 熵:揭示时推导 */
+  entropyPoints:0, entropyTotal:150, entropyPct:0,
+  revealed:false,
+  ending:null, modal:null,
+  shownEvents:new Set(),
+  envShown:new Set(), envActive:{},
+  techs:{}, techProgress:{}, researching:null, stalled:false,
+  omenRecorded:false,
+  chronRendered:0,
+};
+/* ============ 科技 ============ */
+const TECH = {
+  fire:     {era:'p', name:'火种利用', dur:3,  desc:'驯服火焰。文明的灯。'},
+  tools:    {era:'p', name:'石器工具', dur:5,  desc:'食物产出 +2/年', fx:()=>{state.foodBonus+=2;}},
+  gather:   {era:'p', name:'采集技术', dur:4,  desc:'材料产出 +1.5/年', fx:()=>{state.matBonus+=1.5;}},
+  rope:     {era:'p', name:'结绳记事', dur:6,  desc:'记录,是为了不被遗忘。'},
+  agri:     {era:'p', name:'农业',     dur:8,  req:['fire','tools'], desc:'解锁时代进阶', fx:()=>{state.eraReady=true;}},
+  pottery:  {era:'a', name:'陶器',     dur:5,  req:['agri'], desc:'材料产出 +1.5/年', fx:()=>{state.matBonus+=1.5;}},
+  calendar: {era:'a', name:'历法',     dur:6,  req:['agri'], desc:'夜观天象的前置。'},
+  metal:    {era:'a', name:'冶金',     dur:8,  req:['agri'], desc:'食物产出 +2.5/年', fx:()=>{state.foodBonus+=2.5;}},
+  astronomy:{era:'a', name:'星象观测', dur:10, req:['calendar'], desc:'夜空中,有什么不对劲……', fx:reveal},
+  starmap:  {era:'a', name:'星际航行', dur:12, req:['astronomy'], desc:'逃逸!需材料 ≥25', hidden:true, fx:()=>{checkEscape();}},
+};
+Object.keys(TECH).forEach(id=>state.techs[id]='locked');
+/* ============ 劳作 ============ */
+const ERA_TASKS = {
+  primitive: [
+    {key:'hunt',   name:'狩猎', gain:'食物', rate:()=>1.6+state.foodBonus+toolBonus(), desc:'人多则收获多'},
+    {key:'gather', name:'采集', gain:'材料', rate:()=>1.3+state.matBonus, desc:'石木丰饶,取之不竭'},
+    {key:'explore',name:'探索', gain:'知识', rate:()=>0.9, desc:'学问无尽,持续产出'},
+  ],
+  agriculture: [
+    {key:'farm',   name:'耕种', gain:'食物', rate:()=>2.4+state.foodBonus+toolBonus(), desc:'沃野年年有收成'},
+    {key:'lumber', name:'伐木', gain:'材料', rate:()=>1.9+state.matBonus, desc:'森林无边,伐之不尽'},
+    {key:'explore',name:'探索', gain:'知识', rate:()=>0.9, desc:'学问无尽,持续产出'},
+  ],
+};
+/* 人口规模:产出随人口增长(规模效应) */
+function popScale(){ return state.pop/8; }
+/* 材料=资本:工具(狩猎)与房屋(人口)档位,加法封顶 */
+function toolTier(){ return state.materials>=20?2:(state.materials>=10?1:0); }
+function toolBonus(){ return toolTier()*0.8; }
+function houseTier(){ return state.materials>=16?2:(state.materials>=8?1:0); }
+function growNeed(){ return houseTier()>=2?2:(houseTier()>=1?3:4); }
+/* 档位维护费:享受加成就要持续供养 */
+function upkeep(){
+  return (toolTier()===1?0.4:toolTier()===2?0.8:0) + (houseTier()===1?0.3:houseTier()===2?0.6:0);
+}
+function curTasks(){ return ERA_TASKS[state.era==='primitive'?'primitive':'agriculture']; }
+function taskDef(key){
+  for(const s of Object.values(ERA_TASKS)){ const t=s.find(x=>x.key===key); if(t) return t; }
+  return null;
+}
+function techsDone(){ return Object.values(state.techs).filter(s=>s==='done').length; }
+/* 熵:揭示时推导 */
+function entropyRate(){
+  return (state.era==='primitive'?0.30:0.55) + 0.03*techsDone();
+}
+function entropyPercent(){
+  return Math.min(100, state.entropyPoints/state.entropyTotal*100);
+}
+/* ============ 事件 ============ */
+const EVENTS = {
+  drought: {era:'p', name:'大旱', text:'连年无雨,河床干裂。部落的粮仓正在见底。',
+    opts:[
+      {label:'开渠引水(食物 -5,知识 +2)', fx:()=>{state.food-=5; state.knowledge+=2;}},
+      {label:'向天祈祷(材料 -4)', fx:()=>{state.materials-=4;}},
+      {label:'放任自流(食物 -8)', fx:()=>{state.food-=8;}},
+    ]},
+  herd: {era:'p', name:'兽群迁徙', text:'成群的野兽正从北方草原经过——只此一次的机会。',
+    opts:[
+      {label:'组织围猎(食物 +12,材料 -2)', fx:()=>{state.food+=12; state.materials-=2;}},
+      {label:'放任(食物 +3)', fx:()=>{state.food+=3;}},
+    ]},
+  omen: {era:'p', name:'天文异象', text:'巫师夜观星象:有一颗不该存在的星,在历法之外缓缓移动。',
+    opts:[
+      {label:'记入石版(知识 +6)', fx:()=>{state.knowledge+=6; state.omenRecorded=true;}},
+      {label:'视为祥瑞(食物 +4)', fx:()=>{state.food+=4;}},
+    ]},
+  flood: {era:'a', name:'洪水', text:'大河决堤,沃野成泽。你的城邦在泥水中漂荡。',
+    opts:[
+      {label:'筑堤(材料 -6,食物 -3)', fx:()=>{state.materials-=6; state.food-=3;}},
+      {label:'举族迁徙(食物 -7,知识 +4)', fx:()=>{state.food-=7; state.knowledge+=4;}},
+      {label:'放任(食物 -12,材料 +3)', fx:()=>{state.food-=12; state.materials+=3;}},
+    ]},
+};
+const DISCOVERIES = [
+  {name:'远古遗迹', fx:()=>{state.materials+=6;}, text:'探索队在荒野深处发现了一处远古遗迹,带回大量材料。'},
+  {name:'古地图',   fx:()=>{state.knowledge+=7;}, text:'一张刻在兽皮上的古地图,标注着未知的地域。'},
+  {name:'星象记录', fx:()=>{state.knowledge+=6; state.omenRecorded=true;}, text:'石板上的星象记录与历法不符——被妥善保管了起来。'},
+];
+/* 环境事件(无需选择 — 世界自己推你一把) */
+const ENV_EVENTS = [
+  {id:'drought', name:'大旱', dur:12, text:'连年无雨,草木枯黄。猎场与耕田都在减产。'},
+  {id:'plague',  name:'兽潮', once:true, fx:()=>{ state.pop=Math.max(1,state.pop-1); chron('兽潮席卷营地,一人遇难。'); }},
+  {id:'bounty',  name:'丰年', once:true, fx:()=>{ state.food+=10; chron('风调雨顺,仓廪殷实。','key'); }},
+];
+/* ============ 编年史(插入式渲染) ============ */
+const CHRON = [];
+function chron(text, cls){ CHRON.push({y:state.year, t:text, c:cls||''}); }
+function renderChronAppend(){
+  const box=document.getElementById('chronicle');
+  const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<40;
+  for(let i=state.chronRendered;i<CHRON.length;i++){
+    const e=CHRON[i];
+    const div=document.createElement('div');
+    div.className='entry '+e.c+' fresh';
+    div.innerHTML=`<span class="y">纪元 ${e.y}</span><span class="t">${e.t}</span>`;
+    box.appendChild(div);
+  }
+  state.chronRendered=CHRON.length;
+  if(atBottom) box.scrollTop=box.scrollHeight;
+}
+/* ============ 时代 / 揭示 / 终局 ============ */
+function ceremony(text){
+  const c=document.getElementById('eraCeremony');
+  document.getElementById('ceremonyText').textContent=text;
+  c.classList.add('on');
+  setTimeout(()=>c.classList.remove('on'), 1700);
+}
+function enterEra2(){
+  state.era='agriculture';
+  state.eraReady=false;
+  document.body.classList.add('era-agri');
+  ceremony('农耕时代');
+  const newKeys=ERA_TASKS.agriculture.map(t=>t.key);
+  if(state.selectedTask && !newKeys.includes(state.selectedTask)) state.selectedTask=null;
+  state.teams.forEach(t=>{
+    if(t.task && !newKeys.includes(t.task)){
+      chron(`${t.name}放下了旧时营生,等待新的指令。`);
+      t.task=null; t.taskDef=null;
+    }
+  });
+  chron('你宣布文明进入农耕时代。','era');
+  chron('狩猎与采集退出了历史,耕种与伐木取而代之。');
+  chron('筑造队可组建——需 15 材料与人口≥12。');
+  renderAll();
+}
+function reveal(){
+  state.revealed=true;
+  state.entropyPct=Math.max(1, Math.min(60, entropyPercent()));
+  document.body.classList.add('corrupted');
+  chron('「星象观测」完成。天文学家带回了观测报告:宇宙微波背景的读数,与热寂理论吻合。','key');
+  chron('熵。这个词第一次被写进人类的语言。','key');
+  chron('原来从文明诞生的第一天起,它就在累积。','key');
+  chron(`如今,已走过 ${Math.round(state.entropyPct)}%。`,'key');
+  if(state.omenRecorded){
+    chron('〔页边批注:我早已读过这一页——那一年,你选择了记下。〕','annot');
+  } else {
+    chron('〔页边批注:我早已读过这一页。〕','annot');
+  }
+  openRevealModal();
+  renderTop(); renderRes(); renderTree(); renderChronAppend();
+}
+const MATERIAL_CAP = 40;
+function checkEscape(){
+  if(state.revealed && state.techs.starmap==='done' && state.materials>=35 && state.pop>=16){
+    state.materials-=35;
+    chron('举国之材,铸成星舰。仓廪为之一空。','key');
+    endGame('escape');
+  }
+}
+function endGame(kind){
+  if(state.ending) return;
+  state.ending=kind;
+  state.paused=true;
+  if(kind==='escape'){
+    chron('「星际航行」完成。第一艘曲率飞船脱离了恒星系。','key');
+    chron('你的文明冲出了这片注定死寂的宇宙。','key');
+    chron('编年史在最后一页写下:未完待续。','annot');
+  } else if(kind==='extinct'){
+    chron('最后一个孩子没有等到春天。');
+    chron('文明没有输给熵——它输给了自己的胃。');
+    chron('〔页边批注:又一个没有结局的结局。〕','annot');
+  } else {
+    chron('熵蚀吞没了最后一座城市。');
+    chron('观测记录中断。');
+    chron('〔页边批注:我又读完了一本。〕','annot');
+  }
+  renderChronAppend();
+  openEndingModal(kind);
+}
+/* ============ 推进 ============ */
+function tick(){
+  if(state.modal||state.ending||state.paused) return;
+  state.year++;
+  /* 人口与食物 */
+  const need=Math.ceil(state.pop/3);
+  state.food-=need;
+  if(state.food<0) state.food=0;
+  if(state.food>=need*2){
+    if(state.famine){ state.famine=false; chron('饥荒退去。'); }
+    state.growTick++; state.declineTick=0;
+    if(state.growTick>=growNeed()){ state.growTick=0; state.pop++; chron(`人口增长至 ${state.pop}。`); }
+  } else if(state.food<need){
+    if(!state.famine){ state.famine=true; chron('饥荒降临。人口开始减少,研究近乎停滞。'); }
+    state.growTick=0; state.declineTick++;
+    if(state.declineTick>=5){
+      state.declineTick=0; state.pop--;
+      chron(state.pop>0?`人口减少至 ${state.pop}。`:'最后的居民倒下了。','key');
+      if(state.pop<=0){ state.pop=0; endGame('extinct'); }
+    }
+  } else { state.growTick=0; state.declineTick=0; }
+  /* 熵:持续累积(揭示前无 UI 显示),揭示后 ×3.5 加速 */
+  state.entropyPoints += entropyRate() * (state.revealed?3.8:1);
+  if(state.entropyPoints>=state.entropyTotal){ endGame('annihilate'); }
+  if(state.revealed){
+    state.food=Math.max(0,state.food-1);
+    state.materials=Math.max(0,state.materials-1);
+    checkEscape();
+  }
+  /* 研究 */
+  if(state.researching && state.techs[state.researching]==='researching'){
+    if(state.knowledge>=1){
+      state.knowledge-=1; state.stalled=false;
+      let prog=1;
+      if(state.famine) prog=0.5;
+      if(state.revealed) prog*=0.75;
+      state.techProgress[state.researching]+=prog;
+      if(state.techProgress[state.researching]>=TECH[state.researching].dur) completeTech(state.researching);
+    } else state.stalled=true;
+  } else state.stalled=false;
+  /* 持续劳作(产出 = 效率 × 人口规模 × 队数) */
+  curTasks().forEach(tk=>{
+    const workers=state.teams.filter((t,i)=>i<state.maxTeams && t.task===tk.key);
+    if(workers.length===0) return;
+    const income=tk.rate()*popScale()*workers.length;
+    const drought=state.envActive.drought?0.7:1;
+    if(tk.gain==='食物') state.food+=income*drought;
+    else if(tk.gain==='材料') state.materials+=income;
+    else {
+      state.knowledge+=income;
+      state.exploreTick+=workers.length;
+      if(state.exploreTick>=18){
+        state.exploreTick=0;
+        if(Math.random()<0.6){
+          const d=DISCOVERIES[Math.floor(Math.random()*DISCOVERIES.length)];
+          d.fx();
+          chron(d.text,'key');
+        }
+      }
+    }
+  });
+  /* 材料资本:维护费 + 上限 + 档位里程碑(含跌档) */
+  state.materials=Math.min(MATERIAL_CAP, Math.max(0, state.materials-upkeep()));
+  if(toolTier()>state.toolTierShown){
+    state.toolTierShown=toolTier();
+    chron(toolTier()>=2?'冶金工具普及:食物产出大幅提升。':'石制工具普及:食物产出提升。');
+  } else if(toolTier()<state.toolTierShown){
+    state.toolTierShown=toolTier();
+    chron('工具磨损,食物产出回落。');
+  }
+  if(houseTier()>state.houseTierShown){
+    state.houseTierShown=houseTier();
+    chron(houseTier()>=2?'房屋扩建:人口增长加快。':'屋舍初成:人口增长加快。');
+  } else if(houseTier()<state.houseTierShown){
+    state.houseTierShown=houseTier();
+    chron('屋舍倾颓,人口增长放缓。');
+  }
+  /* 环境事件(无需选择) */
+  if(state.envActive.drought){
+    state.envActive.drought--;
+    if(state.envActive.drought<=0){ delete state.envActive.drought; chron('天降甘霖,旱情解除。'); }
+  }
+  if(!state.revealed && Math.random()<0.012){
+    const avail=ENV_EVENTS.filter(e=>!state.envShown.has(e.id) && !state.envActive[e.id]);
+    if(avail.length){
+      const e=avail[Math.floor(Math.random()*avail.length)];
+      state.envShown.add(e.id);
+      if(e.dur){ state.envActive[e.id]=e.dur; chron(e.text,'key'); }
+      else e.fx();
+    }
+  }
+  /* 随机事件 */
+  if(!state.revealed && Math.random()<0.028){
+    const pool=Object.entries(EVENTS).filter(([id,e])=>
+      e.era===(state.era==='primitive'?'p':'a') && !state.shownEvents.has(id));
+    if(pool.length){
+      const [id,e]=pool[Math.floor(Math.random()*pool.length)];
+      state.shownEvents.add(id);
+      openEventModal(e);
+    }
+  }
+  renderTop(); renderRes(); renderEraAdv(); renderDeck(); renderWorking(); renderTree(); renderChronAppend();
+}
+function completeTech(id){
+  state.techs[id]='done';
+  const t=TECH[id];
+  chron(`「${t.name}」研究完成。`, id==='astronomy'||id==='starmap'?'key':'');
+  if(t.fx) t.fx();
+  renderAll();
+  if(state.revealed) checkEscape();
+}
+/* ============ 指派 ============ */
+function assign(taskKey){
+  const t=state.teams.find((t,i)=>i<state.maxTeams && !t.task);
+  if(!t) return;
+  const tk=taskDef(taskKey);
+  t.task=taskKey; t.taskDef=tk;
+  chron(`${t.name}开始${tk.name}。`);
+  renderAll();
+}
+function cancelTask(teamIdx){
+  const t=state.teams[teamIdx];
+  if(!t.task) return;
+  const tk=taskDef(t.task);
+  chron(`${t.name}停止了${tk.name}。`);
+  t.task=null; t.taskDef=null;
+  renderAll();
+}
+/* ============ 渲染 ============ */
+function renderTop(){
+  document.getElementById('eraLabel').textContent = state.era==='primitive'?'原始时代':'农耕时代';
+  document.getElementById('yearLabel').textContent='纪元 '+state.year+' 年';
+  const eb=document.getElementById('entropyBox');
+  eb.classList.toggle('on',state.revealed);
+  document.getElementById('goalBox').classList.toggle('on',state.revealed);
+  if(state.revealed){
+    const pct=entropyPercent();
+    const ratePct=entropyRate()*3.8/state.entropyTotal*100;
+    document.getElementById('etFill').style.width=pct+'%';
+    document.getElementById('etCut').style.display=pct>50?'block':'none';
+    document.getElementById('etPct').textContent=Math.floor(pct)+'%';
+    document.getElementById('etRate').textContent='+'+ratePct.toFixed(1)+'%/年';
+    const sm=state.techs.starmap==='done'?'✓ 星际航行':'星际航行进行中';
+    document.getElementById('goalBox').innerHTML=`目标:${sm} · 材料 ${Math.floor(state.materials)}/35 · 人口 ${state.pop}/16`;
+  }
+  document.getElementById('pauseBtn').textContent = state.paused?'▶ 继续':'⏸ 暂停';
+  document.getElementById('pauseBtn').classList.toggle('act',state.paused);
+  document.getElementById('spd1').classList.toggle('act',state.speed===1);
+  document.getElementById('spd2').classList.toggle('act',state.speed===2);
+  document.getElementById('spd3').classList.toggle('act',state.speed===3);
+  document.getElementById('famineBanner').textContent = state.famine?'⚠ 饥荒中:人口减少,研究减半':'';
+  document.getElementById('envBanner').textContent = state.envActive.drought?`🌵 大旱:食物产出 -30% · 还剩 ${state.envActive.drought} 年`:'';
+}
+function renderRes(){
+  document.getElementById('popN').textContent=state.pop;
+  document.getElementById('foodN').textContent=Math.floor(state.food);
+  document.getElementById('matN').textContent=Math.floor(state.materials)+'/'+MATERIAL_CAP;
+  document.getElementById('knoN').textContent=Math.floor(state.knowledge);
+  const mt=document.querySelector('#res .mat .sub');
+  if(mt) mt.textContent=`维护 -${upkeep().toFixed(1)}/年 · 工具${'ⅠⅡ'.slice(0,toolTier())||'—'} · 房屋${'ⅠⅡ'.slice(0,houseTier())||'—'} · 逃逸耗35`;
+  const need=Math.ceil(state.pop/3);
+  const ps=document.getElementById('popSub');
+  if(state.famine){ ps.textContent='▼ 饥荒中'; ps.style.color='var(--bad)'; }
+  else if(state.food>=need*2){ ps.textContent='▲ 增长中'; ps.style.color='var(--ok)'; }
+  else { ps.textContent='稳定'; ps.style.color='var(--mut)'; }
+}
+function renderEraAdv(){
+  const box=document.getElementById('eraAdv');
+  if(state.era==='primitive' && state.eraReady){
+    const ok=state.pop>=10;
+    box.innerHTML=`
+      <div class="eraadv">
+        <button id="eraAdvBtn" ${ok?'':'disabled'}>向农耕时代进阶</button>
+        <div class="note">${ok?'农业已成,迈向新的时代':'需人口 ≥10 才能承载农业社会'}</div>
+      </div>`;
+    document.getElementById('eraAdvBtn').onclick=enterEra2;
+  } else box.innerHTML='';
+}
+function renderDeck(){
+  const deck=document.getElementById('deck');
+  deck.innerHTML='';
+  curTasks().forEach(tk=>{
+    const div=document.createElement('div');
+    div.className='task'+(state.selectedTask===tk.key?' sel':'');
+    const inc=Math.floor(incomeOf(tk,1)*10)/10;
+    let info=`<div class="td">${tk.desc} · 人口规模 ×${(popScale()).toFixed(1)} · ${tk.gain} +${inc}/年</div>`;
+    div.innerHTML=`<span class="tn">${tk.name}</span>${info}`;
+    div.onclick=()=>{ state.selectedTask=(state.selectedTask===tk.key)?null:tk.key; renderDeck(); };
+    deck.appendChild(div);
+  });
+  renderDispatch();
+}
+function renderDispatch(){
+  const wrap=document.getElementById('dispatchWrap');
+  const idle=state.teams.find((t,i)=>i<state.maxTeams && !t.task);
+  const can=state.selectedTask && idle;
+  wrap.innerHTML=`<button class="dispbtn" id="dispatchBtn" ${can?'':'disabled'}>${can?`▶ 派遣 ${idle.name} · ${taskDef(state.selectedTask).name}`:(state.selectedTask?'队伍已满,无空闲队伍':'请先选择任务')}</button>`;
+  const b=document.getElementById('dispatchBtn');
+  if(b) b.onclick=()=>{ if(can) assign(state.selectedTask); };
+}
+function renderWorking(){
+  const box=document.getElementById('working');
+  box.innerHTML='';
+  const busy=state.teams.filter((t,i)=>i<state.maxTeams && t.task);
+  if(busy.length===0){
+    box.innerHTML=`<div style="font-size:12px; color:var(--mut); padding:6px 2px;">没有队伍在工作</div>`;
+  }
+  busy.forEach(t=>{
+    const tk=taskDef(t.task);
+    const inc=Math.floor(incomeOf(tk,1)*10)/10;
+    const row=document.createElement('div');
+    row.className='wrow';
+    row.innerHTML=`<span class="wn">${t.name}</span><span class="wt">${tk.name} · <b>${tk.gain} +${inc}/年</b></span><button class="wbtn">✕ 取消</button>`;
+    row.querySelector('.wbtn').onclick=()=>cancelTask(state.teams.indexOf(t));
+    box.appendChild(row);
+  });
+  const idle=state.teams.filter((t,i)=>i<state.maxTeams && !t.task);
+  document.getElementById('idleInfo').textContent = idle.length?`待命:${idle.map(t=>t.name).join('、')}`:'全部队伍都在劳作';
+  const lock=document.getElementById('teamLock');
+  if(state.maxTeams<3){
+    if(state.era==='agriculture'){
+      lock.innerHTML = `组建筑造队需 15 材料 · 人口≥12<br>
+        <button id="buildTeamBtn" ${state.materials>=15&&state.pop>=12?'':'disabled'}>组建(15 材料 · 人口≥12)</button>`;
+      const b=document.getElementById('buildTeamBtn');
+      b.onclick=()=>{ if(state.materials>=15&&state.pop>=12){ state.materials-=15; state.maxTeams=3; chron('筑造队组建完成。'); renderAll(); } };
+    } else {
+      lock.textContent='进阶农耕时代后解锁第三队';
+    }
+  } else lock.innerHTML='';
+}
+function incomeOf(tk, workers){
+  return tk.rate()*popScale()*workers;
+}
+function renderTree(){
+  const box=document.getElementById('tree');
+  box.innerHTML='';
+  Object.entries(TECH).forEach(([id,t])=>{
+    if(t.hidden && !state.revealed) return;
+    const unlocked = t.era==='p' || state.era==='agriculture';
+    const reqMet = !t.req || t.req.every(r=>state.techs[r]==='done');
+    const visible = unlocked && reqMet;
+    const st=state.techs[id];
+    const div=document.createElement('div');
+    div.className='tech';
+    if(st==='done') div.classList.add('done');
+    else if(visible && st==='researching') div.classList.add('researching');
+    else if(!visible) div.classList.add('locked');
+    if(id==='astronomy' && st!=='done') div.classList.add('reveal-node');
+    let inner=`<div class="tname">${t.name}</div><div class="tdesc">${t.desc}</div>`;
+    if(st==='done'){
+      inner+=`<div class="tmeta">已研究</div>`;
+    } else if(st==='researching'){
+      const pct=Math.min(100,state.techProgress[id]/t.dur*100);
+      inner+=`<div class="bar"><i style="width:${pct}%"></i></div>`;
+      inner+= state.stalled
+        ?`<div class="tmeta stall">⛔ 知识不足,研究停滞</div>`
+        :`<div class="tmeta">${Math.ceil(t.dur-state.techProgress[id])} 年完成 · 消耗知识 1/年</div>`;
+    } else if(visible){
+      inner+=`<div class="tmeta">耗时 ${t.dur} 年 · 知识 1/年 · 点击开始</div>`;
+    } else {
+      inner+=`<div class="tneed">${unlocked?'需先研究:'+t.req.map(r=>TECH[r].name).join('、'):'需进阶农耕时代'}</div>`;
+    }
+    div.innerHTML=inner;
+    if(visible && st==='locked'){
+      div.onclick=()=>{ state.techs[id]='researching'; state.techProgress[id]=0; state.researching=id; renderTree(); };
+    }
+    box.appendChild(div);
+  });
+}
+/* ============ 模态 ============ */
+function openModal(html, cls){
+  state.modal={};
+  const m=document.getElementById('modal');
+  m.className=cls?('on '+cls):'on';
+  document.getElementById('mbox').innerHTML=html;
+}
+function closeModal(){ state.modal=null; document.getElementById('modal').className=''; renderAll(); }
+function openEventModal(e){
+  openModal(`
+    <h2>${e.name}</h2>
+    <p>${e.text}</p>
+    <div class="opts">${e.opts.map((o,i)=>`<button data-i="${i}">${o.label}</button>`).join('')}</div>
+  `,'event');
+  document.querySelectorAll('#modal .opts button').forEach(b=>{
+    b.onclick=()=>{
+      const opt=e.opts[+b.dataset.i];
+      opt.fx();
+      chron(`${e.name}:${opt.label.split('(')[0]}。`);
+      closeModal();
+    };
+  });
+}
+function openRevealModal(){
+  openModal(`
+    <h2>熵</h2>
+    <p>「我们的宇宙不是永恒的。</p>
+    <p>能量在耗散,秩序在瓦解,时间在加速走向终点。</p>
+    <p>科学家称之为——熵。</p>
+    <p>它一直在那里。从第一个火堆燃起时,它就在那里。</p>
+    <p>现在,你看见了它——而且,你每前进一步,它就走得更快。」</p>
+    <div class="et-wrap">
+      <span class="et-label">熵蚀</span>
+      <span class="et-bar"><i id="mFill" style="width:${state.entropyPct}%"></i><span class="cut" ${state.entropyPct>50?'':'style="display:none"'}></span></span>
+      <span class="et-pct">${Math.round(state.entropyPct)}%</span>
+    </div>
+    <div class="sub">已经走过了 ${Math.round(state.entropyPct)}%。它的速度会随你的发展而加快。完成「星际航行」,耗尽 35 材料铸成星舰,人口 ≥16 — 否则,热寂在等你。</div>
+    <div class="opts"><button data-i="0">继续</button></div>
+  `,'reveal');
+  document.querySelectorAll('#modal .opts button')[0].onclick=closeModal;
+}
+function openEndingModal(kind){
+  const isEsc=kind==='escape';
+  const title=isEsc?'冲出宇宙':(kind==='extinct'?'灭绝':'热寂');
+  const text=isEsc
+    ?'曲率引擎点火,飞船穿过最后的星云。你的文明成为这个濒死宇宙中,唯一拒绝终局的书写者。'
+    :(kind==='extinct'
+      ?'饥荒吞没了最后一个人口。你的文明没能活到熵的判决——它输给了自己的胃。'
+      :`熵蚀走完了最后的百分之一。观测记录中断。文明的火种,在漫长的夜里熄灭了。`);
+  openModal(`
+    <h2>${title}</h2>
+    <p>${text}</p>
+    <div class="sub">${isEsc?'胜利':(kind==='extinct'?'灭绝':'湮灭')} — 但无论结局如何,文明的故事被完整记录了下来。</div>
+    <div class="chronicle-end">${CHRON.map(e=>`<div>纪元 ${e.y} — ${e.t}</div>`).join('')}</div>
+    <button class="btn-restart" id="restartBtn">重新开始</button>
+  `,'ending');
+  document.getElementById('restartBtn').onclick=()=>location.reload();
+}
+function renderAll(){ renderTop(); renderRes(); renderEraAdv(); renderDeck(); renderWorking(); renderTree(); renderChronAppend(); }
+/* ============ 控制 ============ */
+document.getElementById('pauseBtn').onclick=()=>{ state.paused=!state.paused; renderTop(); };
+document.getElementById('spd1').onclick=()=>{ state.speed=1; renderTop(); };
+document.getElementById('spd2').onclick=()=>{ state.speed=2; renderTop(); };
+document.getElementById('spd3').onclick=()=>{ state.speed=3; renderTop(); };
+/* ============ 启动 ============ */
+chron('第一个火堆燃起。','key');
+chron('猎手队与拓荒队整装待发。');
+chron('石壁上刻下第一道划痕。');
+renderAll();
+setInterval(()=>{ for(let i=0;i<state.speed;i++) tick(); }, TICK_MS);
+</script>
+</body>
+</html>
